@@ -14,7 +14,8 @@ const calculate = async (req, res, next) => {
     }
 
     const { country, weight, service_ids = [], item_type = 'regular' } = req.body;
-    const weightKg = parseFloat(weight || 0);
+    // Billable weight is rounded up to a whole kg (anything under 1 kg counts as 1 kg)
+    const weightKg = Math.ceil(parseFloat(weight || 0));
 
     const tariff = await getActiveTariffByCountry(country);
 

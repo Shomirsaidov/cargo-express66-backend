@@ -236,14 +236,14 @@ const computeCosts = async ({ warehouse_id, weight, declared_value, service_ids 
   const baseRate = Number(tariff.price_per_kg);
 
   if (weight) {
-    const weightKg = parseFloat(weight);
+    // Billable weight is rounded up to a whole kg (anything under 1 kg counts as 1 kg)
+    const weightKg = Math.ceil(parseFloat(weight));
     let rate = baseRate;
     if (weightKg >= 1000) {
       rate = Math.max(1, baseRate - 5); // Example: $16 -> $11 ($5 discount)
     } else if (weightKg >= 100) {
       rate = Math.max(1, baseRate - 1); // Example: $16 -> $15 ($1 discount)
     }
-    // Calculate strictly by gram without artificial 1kg floor or minimum charge
     deliveryCost = weightKg * rate;
   }
 
