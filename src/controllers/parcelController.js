@@ -65,7 +65,28 @@ const list = async (req, res, next) => {
       query = query.eq('customer_id', req.query.customer_id);
     }
     if (req.query.search) {
-      query = query.ilike('tracking_number', `%${req.query.search}%`);
+      // Strip characters that have special meaning in PostgREST filter syntax
+      const term = String(req.query.search).replace(/[,()*%\\]/g, ' ').trim();
+      if (term) {
+        const tokens = term.toLowerCase().split(/\s+/).filter(Boolean);
+        // Find customers by name / customer ID / phone / email (all tokens must match)
+        const { data: candidates } = await supabaseAdmin
+          .from('customers')
+          .select('id, customer_code, first_name, last_name, middle_name, phone, email')
+          .or(['first_name', 'last_name', 'middle_name', 'customer_code', 'phone', 'email']
+            .map((f) => `${f}.ilike.%${tokens[0]}%`).join(','))
+          .limit(500);
+        const customerIds = (candidates || [])
+          .filter((c) => {
+            const hay = [c.first_name, c.last_name, c.middle_name, c.customer_code, c.phone, c.email]
+              .filter(Boolean).join(' ').toLowerCase();
+            return tokens.every((t) => hay.includes(t));
+          })
+          .map((c) => c.id);
+        const conds = [`tracking_number.ilike.%${term}%`];
+        if (customerIds.length) conds.push(`customer_id.in.(${customerIds.join(',')})`);
+        query = query.or(conds.join(','));
+      }
     }
 
     query = query.range(offset, offset + limit - 1);
