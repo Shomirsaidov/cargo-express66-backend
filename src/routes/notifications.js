@@ -8,7 +8,15 @@ const { requireRole } = require('../middleware/roles');
 router.get('/', authenticate, async (req, res, next) => {
   try {
     const page = parseInt(req.query.page || '1', 10);
-    const limit = parseInt(req.query.limit || '20', 10);
+    const rawLimit = req.query.limit || req.query.per_page;
+    let limit;
+    if (rawLimit === 'all' || rawLimit === '0' || rawLimit === '-1') {
+      limit = 10000;
+    } else if (rawLimit) {
+      limit = Math.max(1, parseInt(rawLimit, 10) || 1000);
+    } else {
+      limit = req.user.role === 'customer' ? 1000 : 50;
+    }
     const offset = (page - 1) * limit;
 
     let query = supabaseAdmin
