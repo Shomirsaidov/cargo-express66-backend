@@ -20,4 +20,12 @@ router.get(
   reportController.generateAwbReport
 );
 
+// GET /api/reports/dushanbe-received?format=excel|csv|pdf|json&awb_id=... | &start_date=&end_date=
+router.get(
+  '/dushanbe-received',
+  authenticate,
+  requireRole('admin', 'dushanbe_operator'),
+  reportController.generateDushanbeReceivedReport
+);
+
 module.exports = router;
