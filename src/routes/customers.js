@@ -23,7 +23,7 @@ router.put(
     body('middle_name').optional().trim(),
     body('phone').optional().trim(),
     body('delivery_address').optional().trim(),
-    body('role').optional().isIn(['customer', 'warehouse_employee', 'admin']),
+    body('role').optional().isIn(['customer', 'warehouse_employee', 'dushanbe_operator', 'admin']),
     body('is_active').optional().isBoolean(),
   ],
   customerController.update

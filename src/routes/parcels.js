@@ -26,6 +26,14 @@ router.get(
   parcelController.scan
 );
 
+// GET /api/parcels/lookup/:tracking_number — full parcel + recipient card (Dushanbe sorting)
+router.get(
+  '/lookup/:tracking_number',
+  authenticate,
+  requireRole('admin', 'warehouse_employee', 'dushanbe_operator'),
+  parcelController.lookup
+);
+
 // GET /api/parcels/track/:tracking_number — public tracking
 router.get('/track/:tracking_number', parcelController.getByTrackingNumber);
 
@@ -61,7 +69,7 @@ router.put(
 router.put(
   '/:id/status',
   authenticate,
-  requireRole('admin', 'warehouse_employee'),
+  requireRole('admin', 'warehouse_employee', 'dushanbe_operator'),
   [body('status').notEmpty().withMessage('Status is required')],
   parcelController.updateStatus
 );

@@ -20,6 +20,21 @@ const VALID_STATUSES = [
   'cancelled',
 ];
 
+// Statuses a Dushanbe sorting operator may set (destination-side only).
+const DUSHANBE_OPERATOR_STATUSES = [
+  'arrived_in_dushanbe',
+  'customs_clearance',
+  'ready_for_pickup',
+  'delivered',
+];
+
+const LOOKUP_PARCEL_SELECT = `*,
+  customers(id, customer_code, first_name, last_name, middle_name, phone, email, delivery_address),
+  warehouses(id, name, country, city),
+  airway_bills(id, awb_number, status, departure_country, departure_date, arrival_date),
+  parcel_status_history(id, status, notes, created_at),
+  parcel_services(id, cost, additional_services(id, name, description))`;
+
 /**
  * GET /api/parcels — list parcels
  * Admin/warehouse: all parcels with filters
@@ -399,6 +414,12 @@ const updateStatus = async (req, res, next) => {
       return res.status(422).json({ error: `Invalid status. Valid: ${VALID_STATUSES.join(', ')}` });
     }
 
+    if (req.user.role === 'dushanbe_operator' && !DUSHANBE_OPERATOR_STATUSES.includes(status)) {
+      return res.status(403).json({
+        error: `Dushanbe operator can only set: ${DUSHANBE_OPERATOR_STATUSES.join(', ')}`,
+      });
+    }
+
     const { data: existing, error: fetchError } = await supabaseAdmin
       .from('parcels')
       .select('*')
@@ -489,6 +510,38 @@ const scan = async (req, res, next) => {
 };
 
 /**
+ * GET /api/parcels/lookup/:tracking_number — Dushanbe sorting lookup.
+ * Returns the parcel with full recipient data (name, customer code, phone,
+ * delivery address), weight, AWB and history. If no parcel exists yet but a
+ * client registered the number, returns that registration with its customer.
+ */
+const lookup = async (req, res, next) => {
+  try {
+    const trackingNumber = String(req.params.tracking_number || '').trim();
+    if (!trackingNumber) return res.status(422).json({ error: 'Tracking number is required' });
+
+    const parcel = await parcelService.findParcelByTracking(trackingNumber, LOOKUP_PARCEL_SELECT);
+    if (parcel) {
+      if (Array.isArray(parcel.parcel_status_history)) {
+        parcel.parcel_status_history.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      }
+      return res.json({ data: { found: true, parcel } });
+    }
+
+    const trackingRecord = await parcelService.findTrackingRecord(trackingNumber, {
+      select: '*, customers(id, customer_code, first_name, last_name, middle_name, phone, email, delivery_address)',
+    });
+
+    return res.status(404).json({
+      error: 'Parcel not found',
+      data: { found: false, tracking_record: trackingRecord || null },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
  * GET /api/parcels/track/:tracking_number — public tracking
  */
 const getByTrackingNumber = async (req, res, next) => {
@@ -552,4 +605,4 @@ const remove = async (req, res, next) => {
   }
 };
 
-module.exports = { list, getById, create, update, updateStatus, scan, getByTrackingNumber, remove };
+module.exports = { list, getById, create, update, updateStatus, scan, lookup, getByTrackingNumber, remove };
